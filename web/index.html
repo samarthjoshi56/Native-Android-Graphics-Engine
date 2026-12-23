@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Native Android Graphics Engine: Kotlin, C++20, Android NDK and Vulkan.">
+<title>Native Android Graphics Engine</title><link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header><a class="brand" href="/">NAGE <small>ENGINEERING</small></a><nav><a href="#architecture">Architecture</a><a href="#roadmap">Roadmap</a><a href="https://github.com/samarthjoshi56/Native-Android-Graphics-Engine">GitHub ↗</a></nav></header>
+<main>
+<section class="hero"><p class="eyebrow">ANDROID NATIVE · C++20 · VULKAN</p><h1>Graphics built<br><span>close to the metal.</span></h1><p class="lead">A real native Android graphics engine. Kotlin owns the application lifecycle. C++ owns the engine. Vulkan drives the GPU.</p><div class="links"><a class="primary" href="https://github.com/samarthjoshi56/Native-Android-Graphics-Engine">Explore source</a><a class="secondary" href="#roadmap">View delivery gates</a></div><p class="notice"><i></i><span id="phase-status">Phase 1 foundation committed. CI and device verification pending.</span></p></section>
+<section id="architecture"><p class="eyebrow">SYSTEM ARCHITECTURE</p><h2>Separate responsibilities.<br>One native rendering stack.</h2><div class="grid">
+<article><b>01 / Android host</b><p>Activity, window, touch input and lifecycle.</p></article><article><b>02 / JNI boundary</b><p>A narrow and explicit Kotlin-to-C++ interface.</p></article><article><b>03 / Engine core</b><p>Scene, camera, asset and renderer interfaces.</p></article><article><b>04 / Vulkan backend</b><p>GPU device, swapchain, resources and graphics pipelines.</p></article>
+</div></section>
+<section id="roadmap"><p class="eyebrow">ENGINEERING MILESTONES</p><h2>Progress requires evidence.</h2><div class="milestones">
+<div><span>00</span><b>Repository and architecture</b><em>Documented</em></div><div><span>01</span><b>Android native foundation</b><em>Committed · verification pending</em></div><div><span>02</span><b>Vulkan device and Android surface</b><em>Not started</em></div><div><span>03</span><b>Swapchain and frame presentation</b><em>Not started</em></div><div><span>04</span><b>GPU 3D renderer</b><em>Not started</em></div><div><span>05–08</span><b>Assets, profiling, release and portal</b><em>Not started</em></div>
+</div></section>
+<section><p class="eyebrow">BUILD POLICY</p><h2>No simulated completion.</h2><p class="lead">A feature is complete only after its acceptance tests pass. Planned, stubbed, compile-only and emulator-only functionality is labelled accurately. The renderer runs on Android hardware; this website is its documentation portal.</p></section>
+</main><footer><span>Native Android Graphics Engine</span><span>Kotlin · C++20 · Android NDK · Vulkan</span></footer>
+</body></html>
