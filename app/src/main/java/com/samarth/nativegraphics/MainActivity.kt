@@ -117,18 +117,19 @@ class MainActivity : Activity() {
         val item = items.firstOrNull { it.id == selectedId } ?: return
         val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(4), dp(8), dp(4)) }
         panel.addView(label(item.name + "  ·  " + item.type, 16f, 0xFF17212D.toInt()))
-        fun valueRow(title: String, minus: () -> Unit, plus: () -> Unit) {
+        fun valueRow(title: () -> String, minus: () -> Unit, plus: () -> Unit) {
             val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-            row.addView(label(title, 14f, 0xFF17212D.toInt()), LinearLayout.LayoutParams(0, dp(48), 1f))
-            row.addView(button("−") { minus(); showInspector() }, LinearLayout.LayoutParams(dp(64), dp(48)))
-            row.addView(button("+") { plus(); showInspector() }, LinearLayout.LayoutParams(dp(64), dp(48)))
+            val value = label(title(), 14f, 0xFF17212D.toInt())
+            row.addView(value, LinearLayout.LayoutParams(0, dp(52), 1f))
+            row.addView(button("−") { minus(); value.text = title(); viewport.invalidate() }, LinearLayout.LayoutParams(dp(64), dp(52)))
+            row.addView(button("+") { plus(); value.text = title(); viewport.invalidate() }, LinearLayout.LayoutParams(dp(64), dp(52)))
             panel.addView(row)
         }
-        valueRow("Move X  ·  %.2f".format(item.x), { item.x -= .25f }, { item.x += .25f })
-        valueRow("Move Y  ·  %.2f".format(item.y), { item.y -= .25f }, { item.y += .25f })
-        valueRow("Move Z  ·  %.2f".format(item.z), { item.z -= .25f }, { item.z += .25f })
-        valueRow("Scale  ·  %.2f".format(item.scale), { item.scale = (item.scale * .9f).coerceAtLeast(.1f) }, { item.scale = (item.scale * 1.1f).coerceAtMost(10f) })
-        valueRow("Rotate  ·  %.0f°".format(item.rotation), { item.rotation -= 15f }, { item.rotation += 15f })
+        valueRow({ "Move X  ·  %.2f".format(item.x) }, { item.x -= .25f }, { item.x += .25f })
+        valueRow({ "Move Y  ·  %.2f".format(item.y) }, { item.y -= .25f }, { item.y += .25f })
+        valueRow({ "Move Z  ·  %.2f".format(item.z) }, { item.z -= .25f }, { item.z += .25f })
+        valueRow({ "Scale  ·  %.2f".format(item.scale) }, { item.scale = (item.scale * .9f).coerceAtLeast(.1f) }, { item.scale = (item.scale * 1.1f).coerceAtMost(10f) })
+        valueRow({ "Rotate  ·  %.0f°".format(item.rotation) }, { item.rotation -= 15f }, { item.rotation += 15f })
         AlertDialog.Builder(this).setTitle("Object properties").setView(panel)
             .setNeutralButton("Delete object") { _, _ -> deleteSelected() }
             .setPositiveButton("Done", null).show()
