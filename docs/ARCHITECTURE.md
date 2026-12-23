@@ -7,6 +7,9 @@
 4. Vulkan backend: instance/device selection, surface, swapchain, resources, pipelines and frame scheduling.
 5. Diagnostics: capability report, validation output and benchmark capture.
 
+## Repository layout
+The Android Gradle project lives at repository root. The `app/` module contains Kotlin UI code and the native C++ library. `docs/` contains engineering documentation. `web/` is a separate static Vercel portal.
+
 ## Platform boundary
 The Android application runs Vulkan on the Android device GPU. Vercel hosts documentation and the engineering portal. It does not run the native engine.
 
