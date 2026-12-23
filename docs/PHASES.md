@@ -1,62 +1,66 @@
 # Project phases and acceptance gates
 
-The Android application is the product. The Vercel site is a companion engineering portal, not a browser substitute for native rendering.
-
 ## Phase 0 — Repository and architecture
-- [x] Initialize repository and define project boundaries.
-- [x] Document phases and acceptance gates.
-- [ ] Record architecture decision records.
+- [x] Root Android Gradle project and source layout.
+- [x] Architecture and implementation limits documented.
 
-## Phase 1 — Reproducible Android native foundation
-- [x] Kotlin Android application module.
-- [x] C++20 shared library through Android Gradle Plugin and CMake.
-- [x] JNI boundary and runtime diagnostics.
-- [ ] CI build and APK artifact verified.
-- [ ] Install and launch on target OnePlus device.
+## Phase 1 — Native Android foundation
+- [x] Kotlin Android app, C++20 shared library, JNI and CMake.
+- [x] CI debug APK build previously passed.
+- [ ] Re-run CI on the latest workspace commits.
+- [ ] Install and verify on the target OnePlus phone.
 
-Exit gate: CI builds APK; app installs and launches on phone; runtime report is captured.
+## Phase 2 — Vulkan capability inspection
+- [x] Query Vulkan instance extensions.
+- [x] Create Vulkan instance and Android surface in the inspection path.
+- [x] Enumerate physical devices and inspect swapchain/queue/surface support.
+- [x] Create and destroy a logical device during inspection.
+- [ ] Verify runtime output on a real Vulkan-capable phone.
 
-## Phase 2 — Vulkan device and Android surface
-- [x] Query required Vulkan instance extensions.
-- [x] Create Vulkan instance with Android surface extensions.
-- [x] Create VkSurfaceKHR from Android Surface.
-- [x] Enumerate physical devices and inspect graphics/present queues.
-- [x] Check VK_KHR_swapchain, surface formats, present modes and capabilities.
-- [x] Create a logical device and retrieve graphics/present queues.
-- [ ] Compile and run on target device.
-- [ ] Verify selected GPU and queue support from device output.
+**Limit:** this is capability inspection only. It is not a persistent renderer and does not present frames.
 
-Exit gate: successful build and on-device creation of Vulkan instance, Android surface and logical device. Current code is committed; runtime verification is pending.
+## Phase 3 — Project workspace
+- [x] Native Android CAD-style workspace layout.
+- [x] Scene tree and object selection.
+- [x] Cube, sphere and cylinder wireframe primitives.
+- [x] Orbit and pinch zoom.
+- [x] Basic translate, scale and rotate controls.
+- [x] Local project save/open and JSON import/export.
+- [ ] Add automated file-format tests and robust schema limits.
+- [ ] Verify touch behavior and persistence on target phone.
 
-## Phase 3 — Swapchain and frame lifecycle
-Create swapchain, image views, render pass, framebuffers, command pool and buffers, semaphores and fences. Acquire, submit and present frames. Recreate on resize and handle surface loss.
+**Limit:** viewport is currently an Android Canvas wireframe projection, not a Vulkan renderer.
 
-Exit gate: stable presentation through pause/resume and orientation changes, with validation enabled where supported.
+## Phase 4 — GPU renderer
+- [ ] Persistent Vulkan engine state and serialized surface lifecycle.
+- [ ] Swapchain, image views, render pass, framebuffers and synchronization.
+- [ ] Depth-tested solid geometry, shaders and indexed GPU buffers.
+- [ ] Resize, pause/resume, surface-loss and out-of-date handling.
+- [ ] Vulkan validation and device test evidence.
 
-## Phase 4 — Actual 3D renderer
-Compile GLSL to SPIR-V; create graphics pipeline and descriptor layouts; implement vertex/index buffers and GPU memory allocation; render a lit indexed 3D mesh with depth testing; add textures and materials.
+## Phase 5 — CAD model and asset system
+- [ ] Scene graph with parent/child transforms and assemblies.
+- [ ] Mesh model, materials, lights and texture management.
+- [ ] OBJ and glTF 2.0 import/export.
+- [ ] Parametric sketch, dimension and feature-history design.
+- [ ] STEP/IGES support requires a suitable CAD kernel; do not fake this with renamed mesh files.
 
-Exit gate: real GPU-rendered 3D geometry verified on phone.
+## Phase 6 — Editing reliability
+- [ ] Undo/redo command history.
+- [ ] Autosave and recovery.
+- [ ] Object naming, layers, visibility and grouping.
+- [ ] Input validation, limits and malformed-file tests.
+- [ ] Performance, memory and thermal measurements.
 
-## Phase 5 — Scene, assets and interaction
-Load glTF 2.0 meshes and textures; implement camera orbit, pan and zoom; add transforms, scene graph and materials; validate malformed and oversized assets.
+## Phase 7 — Release
+- [ ] Reproducible debug/release builds and signing documentation.
+- [ ] Instrumentation tests on supported Android devices.
+- [ ] Publish checksums and release notes.
 
-Exit gate: user can load and inspect supported 3D assets on-device.
-
-## Phase 6 — Performance and reliability
-Track CPU/GPU frame time where available, frame pacing and dropped frames; add memory accounting; handle backgrounding and thermal state; add native and instrumentation tests.
-
-Exit gate: repeatable benchmark report with device, OS, GPU, build mode, duration and measured values.
-
-## Phase 7 — Release engineering
-Build reproducible debug and release APKs; add CI, static analysis and dependency review; document signing without committing keys; publish release artifacts and checksums.
-
-Exit gate: clean CI build and installation test on target phone.
-
-## Phase 8 — Vercel engineering portal
-Publish architecture, status, supported devices, build instructions and actual benchmark data; link source, releases and test reports.
-
-Exit gate: live site; every status claim links to verifiable evidence.
+## Phase 8 — Engineering portal
+- [ ] Deploy latest portal from the `web/` directory.
+- [ ] Publish only verified build and device results.
 
 ## Definition of done
-A feature is complete only when its acceptance gate passes. Planned, stubbed, compiled-only and emulator-only functionality must be labelled accurately.
+
+A feature is complete only when its acceptance tests pass. A successful compile does not prove correct rendering or device behavior. Never label a planned, stubbed or untested feature as complete.
