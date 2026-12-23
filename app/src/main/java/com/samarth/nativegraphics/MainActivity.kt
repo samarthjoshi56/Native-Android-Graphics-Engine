@@ -64,37 +64,88 @@ class MainActivity : Activity() {
         top.addView(button("Save") { saveProject() })
         root.addView(top)
 
-        val tools = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), dp(2), dp(4), dp(2)); setBackgroundColor(0xFF202C3A.toInt()) }
-        tools.addView(button("+ Cube") { addItem("Cube") })
-        tools.addView(button("+ Sphere") { addItem("Sphere") })
-        tools.addView(button("+ Cylinder") { addItem("Cylinder") })
-        tools.addView(button("Delete") { deleteSelected() })
-        tools.addView(button("Fit") { viewport.resetCamera() })
-        root.addView(tools)
+        val actions = LinearLayout(this).apply { gravity = Gravity.CENTER; setPadding(dp(6), dp(5), dp(6), dp(5)); setBackgroundColor(0xFF202C3A.toInt()) }
+        actions.addView(button("＋  Add") { addMenu() }, LinearLayout.LayoutParams(0, dp(48), 1f))
+        actions.addView(button("Objects") { showObjects() }, LinearLayout.LayoutParams(0, dp(48), 1f))
+        actions.addView(button("View") { viewMenu() }, LinearLayout.LayoutParams(0, dp(48), 1f))
+        actions.addView(button("File") { fileMenu() }, LinearLayout.LayoutParams(0, dp(48), 1f))
+        root.addView(actions)
 
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(6), dp(5), dp(6), dp(4)) }
-        val viewportTitle = label("GRAPHICS VIEW  ·  Drag to orbit  ·  Pinch to zoom", 10f, 0xFF9FB0C4.toInt())
+        val viewportTitle = label("3D VIEW  ·  Drag to rotate  ·  Pinch or use zoom controls", 11f, 0xFF9FB0C4.toInt())
         body.addView(viewportTitle)
-        viewport = ModelViewport(this, items) { id -> selectedId = id; refreshTree(); refreshInspector() }
+        viewport = ModelViewport(this, items) { id -> selectedId = id; refreshTree(); refreshInspector(); if (id != null) showInspector() }
         body.addView(viewport, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-
-        val lower = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(6), 0, 0) }
-        val treePanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xFF1A2532.toInt()); setPadding(dp(4), dp(4), dp(4), dp(4)) }
-        treePanel.addView(label("SCENE / MODEL TREE", 10f, 0xFF9FB0C4.toInt()))
+        val cameraBar = LinearLayout(this).apply { gravity = Gravity.CENTER; setPadding(0, dp(6), 0, dp(4)) }
+        cameraBar.addView(button("−  Zoom out") { viewport.zoomBy(0.8f) }, LinearLayout.LayoutParams(0, dp(48), 1f))
+        cameraBar.addView(button("＋  Zoom in") { viewport.zoomBy(1.25f) }, LinearLayout.LayoutParams(0, dp(48), 1f))
+        cameraBar.addView(button("Fit") { viewport.resetCamera() }, LinearLayout.LayoutParams(0, dp(48), 1f))
+        body.addView(cameraBar)
         tree = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        treePanel.addView(tree)
-        lower.addView(treePanel, LinearLayout.LayoutParams(0, dp(142), 1f))
-        val inspectorPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xFF202C3A.toInt()); setPadding(dp(4), dp(4), dp(4), dp(4)) }
-        inspectorPanel.addView(label("PROPERTIES", 10f, 0xFF9FB0C4.toInt()))
         inspector = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        inspectorPanel.addView(inspector)
-        lower.addView(inspectorPanel, LinearLayout.LayoutParams(0, dp(142), 1f))
-        body.addView(lower)
         root.addView(body, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
 
         status = label("Ready  ·  Local project storage", 10f, 0xFF9FB0C4.toInt()).apply { setBackgroundColor(0xFF1A2532.toInt()) }
         root.addView(status)
         setContentView(root)
+    }
+
+    private fun addMenu() {
+        val choices = arrayOf("Cube", "Sphere", "Cylinder")
+        AlertDialog.Builder(this).setTitle("Add to scene")
+            .setItems(choices) { _, which -> addItem(choices[which]) }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    private fun showObjects() {
+        refreshTree()
+        val names = items.map { it.name + "  ·  " + it.type }.toTypedArray()
+        if (items.isEmpty()) {
+            AlertDialog.Builder(this).setTitle("Scene objects").setMessage("Your scene is empty. Tap Add to create an object.")
+                .setPositiveButton("OK", null).show()
+            return
+        }
+        AlertDialog.Builder(this).setTitle("Scene objects").setItems(names) { _, which ->
+            selectedId = items[which].id
+            refreshAll()
+            showInspector()
+        }.setNeutralButton("Delete selected") { _, _ -> deleteSelected() }
+            .setNegativeButton("Close", null).show()
+    }
+
+    private fun showInspector() {
+        val item = items.firstOrNull { it.id == selectedId } ?: return
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(4), dp(8), dp(4)) }
+        panel.addView(label(item.name + "  ·  " + item.type, 16f, 0xFF17212D.toInt()))
+        fun valueRow(title: String, minus: () -> Unit, plus: () -> Unit) {
+            val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+            row.addView(label(title, 14f, 0xFF17212D.toInt()), LinearLayout.LayoutParams(0, dp(48), 1f))
+            row.addView(button("−") { minus(); showInspector() }, LinearLayout.LayoutParams(dp(64), dp(48)))
+            row.addView(button("+") { plus(); showInspector() }, LinearLayout.LayoutParams(dp(64), dp(48)))
+            panel.addView(row)
+        }
+        valueRow("Move X  ·  %.2f".format(item.x), { item.x -= .25f }, { item.x += .25f })
+        valueRow("Move Y  ·  %.2f".format(item.y), { item.y -= .25f }, { item.y += .25f })
+        valueRow("Move Z  ·  %.2f".format(item.z), { item.z -= .25f }, { item.z += .25f })
+        valueRow("Scale  ·  %.2f".format(item.scale), { item.scale = (item.scale * .9f).coerceAtLeast(.1f) }, { item.scale = (item.scale * 1.1f).coerceAtMost(10f) })
+        valueRow("Rotate  ·  %.0f°".format(item.rotation), { item.rotation -= 15f }, { item.rotation += 15f })
+        AlertDialog.Builder(this).setTitle("Object properties").setView(panel)
+            .setNeutralButton("Delete object") { _, _ -> deleteSelected() }
+            .setPositiveButton("Done", null).show()
+        viewport.invalidate()
+    }
+
+    private fun viewMenu() {
+        val options = arrayOf("Fit all objects", "Top view", "Front view", "Side view", "Reset view")
+        AlertDialog.Builder(this).setTitle("Camera view").setItems(options) { _, which ->
+            when (which) {
+                0 -> viewport.fitObjects()
+                1 -> viewport.setCamera(0f, 89f)
+                2 -> viewport.setCamera(0f, 0f)
+                3 -> viewport.setCamera(90f, 0f)
+                4 -> viewport.resetCamera()
+            }
+        }.show()
     }
 
     private fun addItem(type: String) {
@@ -273,6 +324,14 @@ class ModelViewport(context: android.content.Context, private val objects: List<
     init { setBackgroundColor(0xFF0B1119.toInt()) }
 
     fun resetCamera() { yaw = -25f; pitch = 22f; zoom = 1f; invalidate() }
+    fun zoomBy(factor: Float) { zoom = (zoom * factor).coerceIn(.25f, 5f); invalidate() }
+    fun setCamera(newYaw: Float, newPitch: Float) { yaw = newYaw; pitch = newPitch.coerceIn(-89f, 89f); invalidate() }
+    fun fitObjects() {
+        if (objects.isEmpty()) { resetCamera(); return }
+        val extent = objects.maxOf { max(abs(it.x), max(abs(it.y), abs(it.z))) + it.scale }
+        zoom = (2.5f / (extent + 1f)).coerceIn(.35f, 3.5f)
+        yaw = -25f; pitch = 22f; invalidate()
+    }
 
     override fun onDraw(canvas: android.graphics.Canvas) {
         super.onDraw(canvas)
