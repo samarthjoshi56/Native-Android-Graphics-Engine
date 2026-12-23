@@ -11,16 +11,22 @@ The Android application is the product. The Vercel site is a companion engineeri
 - [x] Kotlin Android application module.
 - [x] C++20 shared library through Android Gradle Plugin and CMake.
 - [x] JNI boundary and runtime diagnostics.
-- [ ] Build debug APK in CI.
+- [ ] CI build and APK artifact verified.
 - [ ] Install and launch on target OnePlus device.
-- [ ] Capture actual device API, Vulkan loader, extensions and physical-device capabilities.
 
-Exit gate: CI builds the APK; app installs and launches on phone; runtime report is captured. No assumed Vulkan support.
+Exit gate: CI builds APK; app installs and launches on phone; runtime report is captured.
 
-## Phase 2 — Vulkan device and surface
-Create instance with Android surface extensions; create Android surface; enumerate physical devices and queue families; check swapchain extension, surface formats, present modes and required features; select a compatible physical device with diagnostics.
+## Phase 2 — Vulkan device and Android surface
+- [x] Query required Vulkan instance extensions.
+- [x] Create Vulkan instance with Android surface extensions.
+- [x] Create VkSurfaceKHR from Android Surface.
+- [x] Enumerate physical devices and inspect graphics/present queues.
+- [x] Check VK_KHR_swapchain, surface formats, present modes and capabilities.
+- [x] Create a logical device and retrieve graphics/present queues.
+- [ ] Compile and run on target device.
+- [ ] Verify selected GPU and queue support from device output.
 
-Exit gate: Vulkan instance, Android surface and logical device initialize on target phone.
+Exit gate: successful build and on-device creation of Vulkan instance, Android surface and logical device. Current code is committed; runtime verification is pending.
 
 ## Phase 3 — Swapchain and frame lifecycle
 Create swapchain, image views, render pass, framebuffers, command pool and buffers, semaphores and fences. Acquire, submit and present frames. Recreate on resize and handle surface loss.
