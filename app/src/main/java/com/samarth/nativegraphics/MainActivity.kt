@@ -191,17 +191,26 @@ class MainActivity : Activity() {
     }
 
     private fun loadFromFile(file: File) {
+        require(file.isFile && file.length() <= 5L * 1024L * 1024L) { "Project file is missing or exceeds 5 MB" }
         val root = JSONObject(file.readText())
         require(root.optString("format") == "nage-scene") { "Unsupported project format" }
         val loaded = mutableListOf<SceneItem>()
         val array = root.getJSONArray("objects")
+        require(array.length() <= 500) { "Project exceeds the 500-object limit" }
+        val seenIds = mutableSetOf<String>()
         for (i in 0 until array.length()) {
             val o = array.getJSONObject(i)
             val type = o.getString("type")
             require(type in listOf("Cube","Sphere","Cylinder")) { "Unknown primitive: $type" }
-            loaded.add(SceneItem(o.getString("id"),o.getString("name"),type,o.optDouble("x").toFloat(),
-                o.optDouble("y").toFloat(),o.optDouble("z").toFloat(),o.optDouble("scale",1.0).toFloat(),
-                o.optDouble("rotation").toFloat()))
+            val id = o.getString("id"); val name = o.getString("name")
+            require(id.isNotBlank() && id.length <= 128 && seenIds.add(id)) { "Object ID is blank, too long or duplicated" }
+            require(name.isNotBlank() && name.length <= 80) { "Object name must contain 1–80 characters" }
+            val x=o.getDouble("x"); val y=o.getDouble("y"); val z=o.getDouble("z")
+            val scale=o.getDouble("scale"); val rotation=o.getDouble("rotation")
+            require(listOf(x,y,z,scale,rotation).all { it.isFinite() }) { "Object contains a non-finite number" }
+            require(abs(x)<=10000 && abs(y)<=10000 && abs(z)<=10000) { "Object position is outside supported range" }
+            require(scale in 0.01..100.0 && abs(rotation)<=36000) { "Object transform is outside supported range" }
+            loaded.add(SceneItem(id,name,type,x.toFloat(),y.toFloat(),z.toFloat(),scale.toFloat(),rotation.toFloat()))
         }
         projectName = root.optString("name", file.parentFile?.name ?: "Imported")
         items.clear(); items.addAll(loaded); selectedId = items.firstOrNull()?.id
