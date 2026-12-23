@@ -1,71 +1,358 @@
 package com.samarth.nativegraphics
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.os.Bundle
+import android.graphics.Color
 import android.view.Gravity
-import android.view.Surface
-import android.view.SurfaceHolder
-import android.view.SurfaceView
-import android.widget.FrameLayout
-import android.widget.TextView
+import android.view.MotionEvent
+import android.view.View
+import android.widget.*
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import kotlin.math.*
 
-class MainActivity : Activity(), SurfaceHolder.Callback {
-    private lateinit var statusView: TextView
+data class SceneItem(
+    val id: String,
+    var name: String,
+    val type: String,
+    var x: Float = 0f,
+    var y: Float = 0f,
+    var z: Float = 0f,
+    var scale: Float = 1f,
+    var rotation: Float = 0f
+)
+
+class MainActivity : Activity() {
+    private val items = mutableListOf<SceneItem>()
+    private var selectedId: String? = null
+    private var projectName = "Untitled"
+    private lateinit var viewport: ModelViewport
+    private lateinit var tree: LinearLayout
+    private lateinit var inspector: LinearLayout
+    private lateinit var titleView: TextView
+    private lateinit var status: TextView
+    private val projectRoot by lazy { File(filesDir, "projects").apply { mkdirs() } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        statusView = TextView(this).apply {
-            text = "Waiting for Android surface…"
-            textSize = 14f
-            setTextColor(0xFFE8EEF7.toInt())
-            setPadding(24, 24, 24, 24)
-            gravity = Gravity.CENTER
-            setBackgroundColor(0xE6101722.toInt())
-        }
+        window.statusBarColor = Color.rgb(18, 24, 34)
+        window.navigationBarColor = Color.rgb(18, 24, 34)
+        if (items.isEmpty()) addItem("Cube")
+        buildWorkspace()
+        refreshAll()
+    }
 
-        val surfaceView = SurfaceView(this).apply {
-            holder.addCallback(this@MainActivity)
-            setZOrderMediaOverlay(false)
-        }
-        val root = FrameLayout(this).apply {
-            setBackgroundColor(0xFF101722.toInt())
-            addView(surfaceView, FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            ))
-            addView(statusView, FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-                Gravity.CENTER
-            ))
-        }
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun label(text: String, size: Float = 12f, color: Int = 0xFFE7EDF5.toInt()) =
+        TextView(this).apply { this.text = text; textSize = size; setTextColor(color); setPadding(dp(8), dp(5), dp(8), dp(5)) }
+
+    private fun button(text: String, action: () -> Unit) = Button(this).apply {
+        this.text = text; textSize = 11f; isAllCaps = false
+        setPadding(dp(5), 0, dp(5), 0)
+        setOnClickListener { action() }
+    }
+
+    private fun buildWorkspace() {
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xFF111821.toInt()) }
+        val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(6), dp(4), dp(6), dp(4)); setBackgroundColor(0xFF1A2532.toInt()) }
+        titleView = label("NAGE  /  $projectName", 14f).apply { setTypeface(null, 1) }
+        top.addView(titleView, LinearLayout.LayoutParams(0, dp(44), 1f))
+        top.addView(button("File") { fileMenu() })
+        top.addView(button("Save") { saveProject() })
+        root.addView(top)
+
+        val tools = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), dp(2), dp(4), dp(2)); setBackgroundColor(0xFF202C3A.toInt()) }
+        tools.addView(button("+ Cube") { addItem("Cube") })
+        tools.addView(button("+ Sphere") { addItem("Sphere") })
+        tools.addView(button("+ Cylinder") { addItem("Cylinder") })
+        tools.addView(button("Delete") { deleteSelected() })
+        tools.addView(button("Fit") { viewport.resetCamera() })
+        root.addView(tools)
+
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(6), dp(5), dp(6), dp(4)) }
+        val viewportTitle = label("GRAPHICS VIEW  ·  Drag to orbit  ·  Pinch to zoom", 10f, 0xFF9FB0C4.toInt())
+        body.addView(viewportTitle)
+        viewport = ModelViewport(this, items) { id -> selectedId = id; refreshTree(); refreshInspector() }
+        body.addView(viewport, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        val lower = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(6), 0, 0) }
+        val treePanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xFF1A2532.toInt()); setPadding(dp(4), dp(4), dp(4), dp(4)) }
+        treePanel.addView(label("SCENE / MODEL TREE", 10f, 0xFF9FB0C4.toInt()))
+        tree = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        treePanel.addView(tree)
+        lower.addView(treePanel, LinearLayout.LayoutParams(0, dp(142), 1f))
+        val inspectorPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xFF202C3A.toInt()); setPadding(dp(4), dp(4), dp(4), dp(4)) }
+        inspectorPanel.addView(label("PROPERTIES", 10f, 0xFF9FB0C4.toInt()))
+        inspector = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        inspectorPanel.addView(inspector)
+        lower.addView(inspectorPanel, LinearLayout.LayoutParams(0, dp(142), 1f))
+        body.addView(lower)
+        root.addView(body, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        status = label("Ready  ·  Local project storage", 10f, 0xFF9FB0C4.toInt()).apply { setBackgroundColor(0xFF1A2532.toInt()) }
+        root.addView(status)
         setContentView(root)
     }
 
-    override fun surfaceCreated(holder: SurfaceHolder) {
-        inspectSurface(holder.surface)
+    private fun addItem(type: String) {
+        val count = items.count { it.type == type } + 1
+        val item = SceneItem(java.util.UUID.randomUUID().toString(), "$type $count", type,
+            x = (items.size % 3 - 1) * 1.5f, z = (items.size / 3) * 1.5f)
+        items.add(item); selectedId = item.id; refreshAll(); setStatus("$type added")
     }
 
-    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-        if (width > 0 && height > 0) inspectSurface(holder.surface)
+    private fun deleteSelected() {
+        val id = selectedId ?: return
+        items.removeAll { it.id == id }; selectedId = items.lastOrNull()?.id
+        refreshAll(); setStatus("Object deleted")
     }
 
-    override fun surfaceDestroyed(holder: SurfaceHolder) {
-        statusView.text = "Android surface released. Waiting for surface recreation…"
+    private fun refreshAll() { titleView.text = "NAGE  /  $projectName"; refreshTree(); refreshInspector(); viewport.invalidate() }
+    private fun refreshTree() {
+        tree.removeAllViews()
+        items.forEach { item ->
+            val row = label((if (item.id == selectedId) "▸ " else "   ") + item.name + "  ·  " + item.type, 11f)
+            row.setBackgroundColor(if (item.id == selectedId) 0xFF34465A.toInt() else Color.TRANSPARENT)
+            row.setOnClickListener { selectedId = item.id; refreshTree(); refreshInspector(); viewport.invalidate() }
+            tree.addView(row)
+        }
+        if (items.isEmpty()) tree.addView(label("No objects. Add a primitive.", 10f, 0xFF9FB0C4.toInt()))
     }
 
-    private fun inspectSurface(surface: Surface) {
-        statusView.text = "Inspecting Vulkan device and presentation support…"
-        Thread {
-            val report = runCatching { nativeInspectSurface(surface) }
-                .getOrElse { "Native Vulkan inspection failed: " + it.message }
-            runOnUiThread { if (!isFinishing) statusView.text = report }
-        }.start()
+    private fun refreshInspector() {
+        inspector.removeAllViews()
+        val item = items.firstOrNull { it.id == selectedId }
+        if (item == null) { inspector.addView(label("Select an object", 11f)); return }
+        inspector.addView(label(item.name, 12f))
+        val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        controls.addView(button("X−") { item.x -= .25f; refreshInspector(); viewport.invalidate() })
+        controls.addView(button("X+") { item.x += .25f; refreshInspector(); viewport.invalidate() })
+        controls.addView(button("Y−") { item.y -= .25f; refreshInspector(); viewport.invalidate() })
+        controls.addView(button("Y+") { item.y += .25f; refreshInspector(); viewport.invalidate() })
+        inspector.addView(controls)
+        val scaleControls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        scaleControls.addView(button("Scale −") { item.scale = (item.scale * .9f).coerceAtLeast(.1f); refreshInspector(); viewport.invalidate() })
+        scaleControls.addView(button("Scale +") { item.scale = (item.scale * 1.1f).coerceAtMost(10f); refreshInspector(); viewport.invalidate() })
+        scaleControls.addView(button("Rotate") { item.rotation += 15f; viewport.invalidate() })
+        inspector.addView(scaleControls)
+        inspector.addView(label("X %.2f  Y %.2f  Z %.2f  S %.2f".format(item.x,item.y,item.z,item.scale), 10f, 0xFFB8C8D8.toInt()))
     }
 
-    private external fun nativeInspectSurface(surface: Surface): String
-
-    companion object {
-        init { System.loadLibrary("native_graphics") }
+    private fun fileMenu() {
+        val options = arrayOf("New project", "Open project", "Save project", "Export project JSON", "Import project JSON")
+        AlertDialog.Builder(this).setTitle("Project").setItems(options) { _, which ->
+            when (which) {
+                0 -> newProjectDialog()
+                1 -> openProjectDialog()
+                2 -> saveProject()
+                3 -> exportProject()
+                4 -> importProject()
+            }
+        }.show()
     }
+
+    private fun newProjectDialog() {
+        val input = EditText(this).apply { setText("New Project"); setSingleLine() }
+        AlertDialog.Builder(this).setTitle("Create project").setView(input)
+            .setNegativeButton("Cancel", null).setPositiveButton("Create") { _, _ ->
+                projectName = safeName(input.text.toString())
+                items.clear(); addItem("Cube"); saveProject()
+            }.show()
+    }
+
+    private fun openProjectDialog() {
+        val folders = projectRoot.listFiles()?.filter { File(it, "project.json").isFile }.orEmpty()
+        if (folders.isEmpty()) { setStatus("No saved projects yet"); return }
+        AlertDialog.Builder(this).setTitle("Open project").setItems(folders.map { it.name }.toTypedArray()) { _, which ->
+            runCatching { loadFromFile(File(folders[which], "project.json")) }
+                .onFailure { setStatus("Open failed: ${it.message}") }
+        }.show()
+    }
+
+    private fun saveProject() {
+        runCatching {
+            val folder = File(projectRoot, safeName(projectName)).apply { mkdirs() }
+            val root = JSONObject().put("format", "nage-scene").put("version", 1).put("name", projectName)
+            val array = JSONArray()
+            items.forEach { o -> array.put(JSONObject().put("id",o.id).put("name",o.name).put("type",o.type)
+                .put("x",o.x.toDouble()).put("y",o.y.toDouble()).put("z",o.z.toDouble())
+                .put("scale",o.scale.toDouble()).put("rotation",o.rotation.toDouble())) }
+            root.put("objects", array)
+            val target = File(folder, "project.json")
+            val temp = File(folder, "project.json.tmp")
+            temp.writeText(root.toString(2))
+            if (target.exists()) target.delete()
+            check(temp.renameTo(target)) { "Could not commit project file" }
+            setStatus("Saved  ·  ${target.relativeTo(filesDir)}")
+        }.onFailure { setStatus("Save failed: ${it.message}") }
+    }
+
+    private fun loadFromFile(file: File) {
+        val root = JSONObject(file.readText())
+        require(root.optString("format") == "nage-scene") { "Unsupported project format" }
+        val loaded = mutableListOf<SceneItem>()
+        val array = root.getJSONArray("objects")
+        for (i in 0 until array.length()) {
+            val o = array.getJSONObject(i)
+            val type = o.getString("type")
+            require(type in listOf("Cube","Sphere","Cylinder")) { "Unknown primitive: $type" }
+            loaded.add(SceneItem(o.getString("id"),o.getString("name"),type,o.optDouble("x").toFloat(),
+                o.optDouble("y").toFloat(),o.optDouble("z").toFloat(),o.optDouble("scale",1.0).toFloat(),
+                o.optDouble("rotation").toFloat()))
+        }
+        projectName = root.optString("name", file.parentFile?.name ?: "Imported")
+        items.clear(); items.addAll(loaded); selectedId = items.firstOrNull()?.id
+        refreshAll(); setStatus("Opened ${file.name}  ·  ${items.size} objects")
+    }
+
+    private fun exportProject() {
+        val intent = android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(android.content.Intent.CATEGORY_OPENABLE); type = "application/json"
+            putExtra(android.content.Intent.EXTRA_TITLE, "${safeName(projectName)}.nage.json")
+        }
+        startActivityForResult(intent, 41)
+    }
+
+    private fun importProject() {
+        val intent = android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(android.content.Intent.CATEGORY_OPENABLE); type = "application/json"
+        }
+        startActivityForResult(intent, 42)
+    }
+
+    @Deprecated("Handled for Android document picker compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        runCatching {
+            if (requestCode == 41) {
+                val folder = File(projectRoot, safeName(projectName)).apply { mkdirs() }
+                val local = File(folder, "project.json")
+                if (!local.exists()) saveProject()
+                contentResolver.openOutputStream(uri)?.use { out -> out.write(local.readBytes()) }
+                    ?: error("Cannot write selected file")
+                setStatus("Project exported")
+            } else if (requestCode == 42) {
+                contentResolver.openInputStream(uri)?.bufferedReader()?.use { reader ->
+                    val temp = File(cacheDir, "import-project.json")
+                    temp.writeText(reader.readText()); loadFromFile(temp)
+                } ?: error("Cannot read selected file")
+            }
+        }.onFailure { setStatus("File operation failed: ${it.message}") }
+    }
+
+    private fun safeName(value: String) = value.trim().replace(Regex("[^A-Za-z0-9 _-]"), "").replace(Regex("\\s+"), "_").take(48).ifBlank { "Untitled" }
+    private fun setStatus(message: String) { status.text = message }
+}
+
+class ModelViewport(context: android.content.Context, private val objects: List<SceneItem>, private val onSelect: (String?) -> Unit) : View(context) {
+    private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    private var yaw = -25f
+    private var pitch = 22f
+    private var zoom = 1f
+    private var downX = 0f
+    private var downY = 0f
+    private var lastDistance = 0f
+    private var moved = false
+    private val projected = mutableListOf<Pair<String, android.graphics.RectF>>()
+
+    init { setBackgroundColor(0xFF0B1119.toInt()) }
+
+    fun resetCamera() { yaw = -25f; pitch = 22f; zoom = 1f; invalidate() }
+
+    override fun onDraw(canvas: android.graphics.Canvas) {
+        super.onDraw(canvas)
+        val w = width.toFloat(); val h = height.toFloat()
+        p.style = android.graphics.Paint.Style.STROKE; p.strokeWidth = 1f; p.color = 0xFF263647.toInt()
+        val centerX = w/2f; val centerY = h/2f
+        for (i in -10..10) {
+            val a = project(i.toFloat(),0f,-10f); val b = project(i.toFloat(),0f,10f)
+            val c = project(-10f,0f,i.toFloat()); val d = project(10f,0f,i.toFloat())
+            canvas.drawLine(a.first,a.second,b.first,b.second,p); canvas.drawLine(c.first,c.second,d.first,d.second,p)
+        }
+        drawAxis(canvas, 3f,0f,0f,0xFFE56B6B.toInt())
+        drawAxis(canvas, 0f,3f,0f,0xFF6BCB87.toInt())
+        drawAxis(canvas, 0f,0f,3f,0xFF6B9DE5.toInt())
+        projected.clear()
+        objects.forEach { item ->
+            val corners = cubeCorners(item)
+            val pts = corners.map { project(it[0],it[1],it[2]) }
+            val edges = arrayOf(0 to 1,1 to 2,2 to 3,3 to 0,4 to 5,5 to 6,6 to 7,7 to 4,0 to 4,1 to 5,2 to 6,3 to 7)
+            p.color = if (item.id == objects.firstOrNull { it.id == selectedId }?.id) Color.YELLOW else 0xFF8CB8E8.toInt()
+            p.strokeWidth = if (item.id == selectedId) 3f else 2f
+            edges.forEach { (a,b) -> canvas.drawLine(pts[a].first,pts[a].second,pts[b].first,pts[b].second,p) }
+            val minX = pts.minOf { it.first }; val maxX = pts.maxOf { it.first }
+            val minY = pts.minOf { it.second }; val maxY = pts.maxOf { it.second }
+            projected.add(item.id to android.graphics.RectF(minX,minY,maxX,maxY))
+            p.style = android.graphics.Paint.Style.FILL; p.textSize = 11f; p.color = 0xFFE7EDF5.toInt()
+            canvas.drawText(item.name, (minX+maxX)/2f, minY-5f, p); p.style = android.graphics.Paint.Style.STROKE
+        }
+        p.style = android.graphics.Paint.Style.FILL; p.textSize = 10f; p.color = 0xFF9FB0C4.toInt()
+        canvas.drawText("NAGE 3D WORKSPACE  ·  ORBIT / ZOOM", dp(8).toFloat(), h-dp(8), p)
+    }
+
+    private var selectedId: String? = null
+    fun setSelected(id: String?) { selectedId = id; invalidate() }
+
+    private fun cubeCorners(o: SceneItem): List<FloatArray> {
+        val s = o.scale * .65f
+        val r = Math.toRadians(o.rotation.toDouble())
+        return (0..7).map { i ->
+            var x = if (i and 1 == 0) -s else s
+            val y = if (i and 2 == 0) -s else s
+            var z = if (i and 4 == 0) -s else s
+            val rx = x*cos(r).toFloat() - z*sin(r).toFloat()
+            z = x*sin(r).toFloat() + z*cos(r).toFloat(); x = rx
+            floatArrayOf(x+o.x,y+o.y,z+o.z)
+        }
+    }
+
+    private fun project(x: Float,y: Float,z: Float): Pair<Float,Float> {
+        val yr = Math.toRadians(yaw.toDouble()); val pr = Math.toRadians(pitch.toDouble())
+        val rx = x*cos(yr).toFloat()-z*sin(yr).toFloat()
+        val rz = x*sin(yr).toFloat()+z*cos(yr).toFloat()
+        val ry = y*cos(pr).toFloat()-rz*sin(pr).toFloat()
+        val depth = (y*sin(pr)+rz*cos(pr)).toFloat()+9f
+        val factor = min(width,height)*.095f*zoom/(depth.coerceAtLeast(1f))
+        return Pair(width/2f+rx*factor, height/2f-ry*factor)
+    }
+
+    private fun drawAxis(c: android.graphics.Canvas, x: Float,y: Float,z: Float,color: Int) {
+        val a=project(0f,0f,0f); val b=project(x,y,z)
+        p.color=color; p.strokeWidth=2f; c.drawLine(a.first,a.second,b.first,b.second,p)
+    }
+    private fun dp(v: Int) = (v*resources.displayMetrics.density).toInt()
+
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { downX=e.x; downY=e.y; moved=false; lastDistance=0f; return true }
+            MotionEvent.ACTION_POINTER_DOWN -> { if (e.pointerCount>=2) lastDistance=distance(e); return true }
+            MotionEvent.ACTION_MOVE -> {
+                if (e.pointerCount>=2) {
+                    val d=distance(e); if (lastDistance>0f) zoom=(zoom*d/lastDistance).coerceIn(.35f,3.5f); lastDistance=d
+                } else {
+                    val dx=e.x-downX; val dy=e.y-downY
+                    if (abs(dx)+abs(dy)>4f) moved=true
+                    yaw += dx*.45f; pitch=(pitch+dy*.35f).coerceIn(-80f,80f)
+                    downX=e.x; downY=e.y
+                }
+                invalidate(); return true
+            }
+            MotionEvent.ACTION_UP -> {
+                if (!moved) {
+                    val hit=projected.asReversed().firstOrNull { it.second.contains(e.x,e.y) }?.first
+                    onSelect(hit); setSelected(hit)
+                }
+                performClick(); return true
+            }
+        }
+        return true
+    }
+    private fun distance(e: MotionEvent): Float {
+        val dx=e.getX(0)-e.getX(1); val dy=e.getY(0)-e.getY(1); return sqrt(dx*dx+dy*dy)
+    }
+    override fun performClick(): Boolean { super.performClick(); return true }
 }
