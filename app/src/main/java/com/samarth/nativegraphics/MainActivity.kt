@@ -39,7 +39,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = Color.rgb(18, 24, 34)
         window.navigationBarColor = Color.rgb(18, 24, 34)
-        if (items.isEmpty()) addItem("Cube")
+        if (items.isEmpty()) items.add(SceneItem(java.util.UUID.randomUUID().toString(), "Cube 1", "Cube"))
         buildWorkspace()
         refreshAll()
     }
@@ -109,7 +109,7 @@ class MainActivity : Activity() {
         refreshAll(); setStatus("Object deleted")
     }
 
-    private fun refreshAll() { titleView.text = "NAGE  /  $projectName"; refreshTree(); refreshInspector(); viewport.invalidate() }
+    private fun refreshAll() { titleView.text = "NAGE  /  $projectName"; refreshTree(); refreshInspector(); viewport.setSelected(selectedId); viewport.invalidate() }
     private fun refreshTree() {
         tree.removeAllViews()
         items.forEach { item ->
