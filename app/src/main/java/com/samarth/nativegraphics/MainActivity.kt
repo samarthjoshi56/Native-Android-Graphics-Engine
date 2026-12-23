@@ -40,6 +40,7 @@ class MainActivity : Activity() {
         window.statusBarColor = Color.rgb(18, 24, 34)
         window.navigationBarColor = Color.rgb(18, 24, 34)
         if (items.isEmpty()) items.add(SceneItem(java.util.UUID.randomUUID().toString(), "Cube 1", "Cube"))
+        selectedId = items.firstOrNull()?.id
         buildWorkspace()
         refreshAll()
     }
@@ -115,7 +116,7 @@ class MainActivity : Activity() {
         items.forEach { item ->
             val row = label((if (item.id == selectedId) "▸ " else "   ") + item.name + "  ·  " + item.type, 11f)
             row.setBackgroundColor(if (item.id == selectedId) 0xFF34465A.toInt() else Color.TRANSPARENT)
-            row.setOnClickListener { selectedId = item.id; refreshTree(); refreshInspector(); viewport.invalidate() }
+            row.setOnClickListener { selectedId = item.id; refreshTree(); refreshInspector(); viewport.setSelected(selectedId); viewport.invalidate() }
             tree.addView(row)
         }
         if (items.isEmpty()) tree.addView(label("No objects. Add a primitive.", 10f, 0xFF9FB0C4.toInt()))
@@ -229,6 +230,7 @@ class MainActivity : Activity() {
         val uri = data?.data ?: return
         runCatching {
             if (requestCode == 41) {
+                saveProject()
                 val folder = File(projectRoot, safeName(projectName)).apply { mkdirs() }
                 val local = File(folder, "project.json")
                 if (!local.exists()) saveProject()
