@@ -1,0 +1,27 @@
+{
+  "format": "nage-scene",
+  "version": 1,
+  "name": "Starter Assembly",
+  "objects": [
+    {
+      "id": "root-cube",
+      "name": "Base",
+      "type": "Cube",
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "scale": 1,
+      "rotation": 0
+    },
+    {
+      "id": "upper-sphere",
+      "name": "Reference Sphere",
+      "type": "Sphere",
+      "x": 1.5,
+      "y": 1,
+      "z": 0,
+      "scale": 0.6,
+      "rotation": 0
+    }
+  ]
+}
