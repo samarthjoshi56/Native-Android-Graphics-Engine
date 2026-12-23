@@ -1,53 +1,64 @@
-# Native Android Graphics Engine
+# Native Android Graphics Engine (NAGE)
 
-A native Android graphics engine built with Kotlin, C++20, Android NDK, CMake and Vulkan.
+NAGE is an Android-first, CAD-style 3D workspace. It is designed around the core workflow of desktop engineering tools: create a project, add scene objects, select objects in a model tree, inspect properties, orbit the view, and save or exchange project files.
 
-The Android application is the product. The `web/` directory contains the Vercel-hosted engineering portal; it does not emulate or replace the native renderer. The Android Gradle project is at the repository root.
+## Current implementation
 
-## Current implementation status
+- [x] Native Android application and Kotlin UI.
+- [x] CAD-style workspace with graphics viewport, scene/model tree, property panel and status line.
+- [x] Cube, sphere and cylinder wireframe primitives.
+- [x] Select objects, orbit the view, pinch to zoom, move objects, scale and rotate.
+- [x] Create, open and save local projects.
+- [x] Import and export the NAGE JSON project format through Android's document picker.
+- [x] Project format version field and input validation.
+- [x] C++20 / JNI / Android NDK / CMake Vulkan capability inspection code.
+- [ ] Real Vulkan swapchain and GPU-rendered 3D pipeline.
+- [ ] Solid shaded geometry, depth buffer, materials, lights and textures.
+- [ ] Undo/redo, constraints, dimensioned sketching, boolean CAD operations and assemblies.
+- [ ] OBJ/glTF import, STEP/IGES interoperability and mesh export.
+- [ ] Device verification on the target OnePlus phone.
 
-This repository is being built in verified phases. A phase is complete only after its acceptance tests pass on a real Android device or a suitable Vulkan-capable emulator.
+**Important implementation boundary:** The current viewport is a native Android Canvas wireframe preview. The Vulkan C++ code currently checks device and surface capability; it does not render the viewport. Do not describe this build as a Vulkan CAD renderer or as a replacement for Siemens NX. The UI and project workflow are an initial functional application layer. The renderer and CAD kernel remain engineering work.
 
-- [x] Repository initialized and implementation plan documented.
-- [x] Android Kotlin/C++20/JNI foundation committed.
-- [ ] CI build and APK artifact verified.
-- [ ] Vulkan instance, physical-device selection and Android surface creation.
-- [ ] Swapchain and frame presentation.
-- [ ] Graphics pipeline and indexed 3D mesh rendering.
-- [ ] Camera, input, asset loading and materials.
-- [ ] Lifecycle, synchronization, validation and profiling.
-- [ ] Automated tests, release APK and Vercel engineering portal.
+## Repository layout
 
-## Architecture
+- `app/` — Android application, scene editor and native C++ code.
+- `docs/` — architecture, build instructions, file format and acceptance gates.
+- `examples/` — starter project file.
+- `assets/` — folders reserved for sample models and materials.
+- `web/` — static Vercel engineering portal.
 
-- `app/`: Android application and native C++ engine.
-- `docs/`: architecture decisions, phase gates, build and test procedures.
-- `web/`: static engineering portal for Vercel.
+## Build on macOS (including Apple Silicon)
 
-## Build prerequisites
+Install Android Studio, Android SDK Platform 35, Android NDK 27.2.12479018, CMake 3.22.1, JDK 17 and Gradle 8.9. Connect an Android phone with USB debugging enabled.
 
-- Android Studio
-- Android SDK Platform 35
-- Android NDK (side-by-side)
-- CMake 3.22.1 or newer
-- Vulkan-capable Android device (Android API 24 or newer)
-- JDK 17 and Gradle 8.9
+```bash
+git clone https://github.com/samarthjoshi56/Native-Android-Graphics-Engine.git
+cd Native-Android-Graphics-Engine
+gradle --version
+gradle --no-daemon assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb shell am start -n com.samarth.nativegraphics.debug/com.samarth.nativegraphics.MainActivity
+```
 
-Vulkan support is checked at runtime. Android API level alone does not guarantee that a device has a usable Vulkan implementation.
+If Gradle cannot find the Android SDK, set `ANDROID_HOME` to your SDK directory. On macOS, the default is usually `$HOME/Library/Android/sdk`.
 
-## Build
+## Use the app
 
-Open the repository root in Android Studio and allow Gradle to sync. Build and run the `app` configuration on a physical Vulkan-capable device.
+1. Start the app. It opens an editable scene with a cube.
+2. Use `+ Cube`, `+ Sphere` or `+ Cylinder` to add primitives.
+3. Select an object in the scene tree or tap its projected bounds in the viewport.
+4. Drag in the viewport to orbit. Pinch to zoom.
+5. Use the property controls to translate, scale and rotate the selected object.
+6. Open **File** to create or open a project, or import/export a NAGE JSON file.
+7. Press **Save** to persist the project in the app's private storage.
 
-## Vercel
+Saved projects are stored under the app's private `files/projects/<project-name>/project.json` directory. Export a JSON file to move it between devices.
 
-Configure a Vercel project with the repository root directory set to `web`. The website is documentation and project telemetry only. Native Vulkan execution remains on Android hardware.
+## Project file format
 
-## Engineering rules
+See [docs/PROJECT_FORMAT.md](docs/PROJECT_FORMAT.md). The current file format stores primitive objects and transforms. It does not store arbitrary meshes, materials or textures yet.
 
-1. Do not report untested functionality as complete.
-2. Keep the renderer independent from the Android UI layer.
-3. Check Vulkan capability and every Vulkan result.
-4. Handle surface loss, resize, pause and resume.
-5. Keep secrets and signing keys out of Git.
-6. Record device, OS, GPU, build type and test conditions for benchmarks.
+## Engineering status
+
+See [docs/PHASES.md](docs/PHASES.md). A feature is complete only after its build and runtime acceptance checks pass. CI compilation is not proof of correct device rendering.
