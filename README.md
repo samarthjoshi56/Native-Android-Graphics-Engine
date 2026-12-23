@@ -2,26 +2,27 @@
 
 A native Android graphics engine built with Kotlin, C++20, Android NDK, CMake and Vulkan.
 
-The Android application is the product. The `web/` directory contains the Vercel-hosted engineering portal; it does not emulate or replace the native renderer.
+The Android application is the product. The `web/` directory contains the Vercel-hosted engineering portal; it does not emulate or replace the native renderer. The Android Gradle project is at the repository root.
 
 ## Current implementation status
 
 This repository is being built in verified phases. A phase is complete only after its acceptance tests pass on a real Android device or a suitable Vulkan-capable emulator.
 
 - [x] Repository initialized and implementation plan documented.
-- [ ] Android application scaffold builds.
+- [x] Android Kotlin/C++20/JNI foundation committed.
+- [ ] CI build and APK artifact verified.
 - [ ] Vulkan instance, physical-device selection and Android surface creation.
 - [ ] Swapchain and frame presentation.
 - [ ] Graphics pipeline and indexed 3D mesh rendering.
 - [ ] Camera, input, asset loading and materials.
 - [ ] Lifecycle, synchronization, validation and profiling.
-- [ ] Automated tests, APK release and Vercel engineering portal.
+- [ ] Automated tests, release APK and Vercel engineering portal.
 
 ## Architecture
 
-- `android/`: Android application and native C++ engine.
-- `web/`: static engineering portal for Vercel.
+- `app/`: Android application and native C++ engine.
 - `docs/`: architecture decisions, phase gates, build and test procedures.
+- `web/`: static engineering portal for Vercel.
 
 ## Build prerequisites
 
@@ -29,14 +30,14 @@ This repository is being built in verified phases. A phase is complete only afte
 - Android SDK Platform 35
 - Android NDK (side-by-side)
 - CMake 3.22.1 or newer
-- A Vulkan-capable Android device (Android API 24 or newer)
-- JDK 17
+- Vulkan-capable Android device (Android API 24 or newer)
+- JDK 17 and Gradle 8.9
 
 Vulkan support is checked at runtime. Android API level alone does not guarantee that a device has a usable Vulkan implementation.
 
 ## Build
 
-Open the `android/` directory in Android Studio and allow Gradle to sync. Build and run the `app` configuration on a physical Vulkan-capable device.
+Open the repository root in Android Studio and allow Gradle to sync. Build and run the `app` configuration on a physical Vulkan-capable device.
 
 ## Vercel
 
