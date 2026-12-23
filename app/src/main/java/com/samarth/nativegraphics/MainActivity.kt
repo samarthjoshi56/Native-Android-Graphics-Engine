@@ -278,12 +278,15 @@ class ModelViewport(context: android.content.Context, private val objects: List<
         drawAxis(canvas, 0f,0f,3f,0xFF6B9DE5.toInt())
         projected.clear()
         objects.forEach { item ->
-            val corners = cubeCorners(item)
-            val pts = corners.map { project(it[0],it[1],it[2]) }
-            val edges = arrayOf(0 to 1,1 to 2,2 to 3,3 to 0,4 to 5,5 to 6,6 to 7,7 to 4,0 to 4,1 to 5,2 to 6,3 to 7)
-            p.color = if (item.id == objects.firstOrNull { it.id == selectedId }?.id) Color.YELLOW else 0xFF8CB8E8.toInt()
+            val segments = geometrySegments(item)
+            val pts = segments.flatMap { listOf(project(it.first[0],it.first[1],it.first[2]), project(it.second[0],it.second[1],it.second[2])) }
+            p.color = if (item.id == selectedId) Color.YELLOW else 0xFF8CB8E8.toInt()
             p.strokeWidth = if (item.id == selectedId) 3f else 2f
-            edges.forEach { (a,b) -> canvas.drawLine(pts[a].first,pts[a].second,pts[b].first,pts[b].second,p) }
+            segments.forEach { edge ->
+                val a = project(edge.first[0],edge.first[1],edge.first[2])
+                val b = project(edge.second[0],edge.second[1],edge.second[2])
+                canvas.drawLine(a.first,a.second,b.first,b.second,p)
+            }
             val minX = pts.minOf { it.first }; val maxX = pts.maxOf { it.first }
             val minY = pts.minOf { it.second }; val maxY = pts.maxOf { it.second }
             projected.add(item.id to android.graphics.RectF(minX,minY,maxX,maxY))
@@ -296,6 +299,48 @@ class ModelViewport(context: android.content.Context, private val objects: List<
 
     private var selectedId: String? = null
     fun setSelected(id: String?) { selectedId = id; invalidate() }
+
+    private fun geometrySegments(o: SceneItem): List<Pair<FloatArray,FloatArray>> {
+        val s = o.scale * .65f
+        val result = mutableListOf<Pair<FloatArray,FloatArray>>()
+        fun point(x: Float, y: Float, z: Float): FloatArray {
+            val r = Math.toRadians(o.rotation.toDouble())
+            val rx = (x*cos(r) - z*sin(r)).toFloat()
+            val rz = (x*sin(r) + z*cos(r)).toFloat()
+            return floatArrayOf(rx+o.x, y+o.y, rz+o.z)
+        }
+        fun line(a: FloatArray, b: FloatArray) { result.add(point(a[0],a[1],a[2]) to point(b[0],b[1],b[2])) }
+        when (o.type) {
+            "Sphere" -> {
+                val steps = 20
+                for (plane in 0..2) for (i in 0 until steps) {
+                    val a = i * 2f * Math.PI.toFloat() / steps
+                    val b = (i+1) * 2f * Math.PI.toFloat() / steps
+                    fun ring(t: Float): FloatArray {
+                        val u=s*cos(t); val v=s*sin(t)
+                        return when(plane) { 0 -> floatArrayOf(u,v,0f); 1 -> floatArrayOf(u,0f,v); else -> floatArrayOf(0f,u,v) }
+                    }
+                    line(ring(a),ring(b))
+                }
+            }
+            "Cylinder" -> {
+                val steps=20
+                for (i in 0 until steps) {
+                    val a=i*2f*Math.PI.toFloat()/steps; val b=(i+1)*2f*Math.PI.toFloat()/steps
+                    val x1=s*cos(a); val z1=s*sin(a); val x2=s*cos(b); val z2=s*sin(b)
+                    line(floatArrayOf(x1,-s,z1),floatArrayOf(x2,-s,z2))
+                    line(floatArrayOf(x1,s,z1),floatArrayOf(x2,s,z2))
+                    if (i%4==0) line(floatArrayOf(x1,-s,z1),floatArrayOf(x1,s,z1))
+                }
+            }
+            else -> {
+                val c=cubeCorners(o)
+                val edges=arrayOf(0 to 1,1 to 2,2 to 3,3 to 0,4 to 5,5 to 6,6 to 7,7 to 4,0 to 4,1 to 5,2 to 6,3 to 7)
+                edges.forEach { result.add(c[it.first] to c[it.second]) }
+            }
+        }
+        return result
+    }
 
     private fun cubeCorners(o: SceneItem): List<FloatArray> {
         val s = o.scale * .65f
