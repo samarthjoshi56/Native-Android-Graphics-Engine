@@ -30,7 +30,7 @@ NAGE is an Android-first, CAD-style 3D workspace. It is designed around the core
 
 ## Build on macOS (including Apple Silicon)
 
-Install Android Studio, Android SDK Platform 35, Android NDK 27.2.12479018, CMake 3.22.1, JDK 17 and Gradle 8.9. Connect an Android phone with USB debugging enabled.
+Install Android Studio and use its SDK Manager to install Android SDK Platform 35, Android NDK 27.2.12479018 and CMake 3.22.1. On an Apple Silicon Mac, install the command-line tools with Homebrew if needed: `brew install openjdk@17 gradle`. Set `JAVA_HOME` to JDK 17. Connect the Android phone with USB debugging enabled. Accept the Android SDK licences in Android Studio.
 
 ```bash
 git clone https://github.com/samarthjoshi56/Native-Android-Graphics-Engine.git
@@ -43,7 +43,7 @@ adb shell am start -n com.samarth.nativegraphics.debug/com.samarth.nativegraphic
 
 If Gradle cannot find the Android SDK, set `ANDROID_HOME` to your SDK directory. On macOS, the default is usually `$HOME/Library/Android/sdk`.
 
-## Use the app
+## Use the app\n\nTo load the included starter scene, use File > Import project JSON and select `examples/Starter-Assembly/project.json` from the cloned repository (copy it to the phone first, or use Android Studio Device Explorer).
 
 1. Start the app. It opens an editable scene with a cube.
 2. Use `+ Cube`, `+ Sphere` or `+ Cylinder` to add primitives.
