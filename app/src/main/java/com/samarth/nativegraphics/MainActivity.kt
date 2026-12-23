@@ -3,47 +3,67 @@ package com.samarth.nativegraphics
 import android.app.Activity
 import android.os.Bundle
 import android.view.Gravity
-import android.view.ViewGroup
-import android.widget.LinearLayout
-import android.widget.ScrollView
+import android.view.Surface
+import android.view.SurfaceHolder
+import android.view.SurfaceView
+import android.widget.FrameLayout
 import android.widget.TextView
 
-class MainActivity : Activity() {
+class MainActivity : Activity(), SurfaceHolder.Callback {
     private lateinit var statusView: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         statusView = TextView(this).apply {
-            textSize = 15f
+            text = "Waiting for Android surface…"
+            textSize = 14f
             setTextColor(0xFFE8EEF7.toInt())
             setPadding(24, 24, 24, 24)
-            text = "Checking native graphics runtime…"
+            gravity = Gravity.CENTER
+            setBackgroundColor(0xE6101722.toInt())
         }
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(20, 24, 20, 24)
+
+        val surfaceView = SurfaceView(this).apply {
+            holder.addCallback(this@MainActivity)
+            setZOrderMediaOverlay(false)
+        }
+        val root = FrameLayout(this).apply {
             setBackgroundColor(0xFF101722.toInt())
-            addView(TextView(this@MainActivity).apply {
-                text = "NATIVE ANDROID GRAPHICS ENGINE"
-                textSize = 18f
-                setTextColor(0xFFFFFFFF.toInt())
-            })
-            addView(statusView, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            addView(surfaceView, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            ))
+            addView(statusView, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+            ))
         }
-        setContentView(ScrollView(this).apply { addView(root) })
+        setContentView(root)
     }
 
-    override fun onResume() {
-        super.onResume()
+    override fun surfaceCreated(holder: SurfaceHolder) {
+        inspectSurface(holder.surface)
+    }
+
+    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+        if (width > 0 && height > 0) inspectSurface(holder.surface)
+    }
+
+    override fun surfaceDestroyed(holder: SurfaceHolder) {
+        statusView.text = "Android surface released. Waiting for surface recreation…"
+    }
+
+    private fun inspectSurface(surface: Surface) {
+        statusView.text = "Inspecting Vulkan device and presentation support…"
         Thread {
-            val report = runCatching { nativeGetRuntimeReport() }
-                .getOrElse { "Native runtime check failed: " + it.message }
-            runOnUiThread { statusView.text = report }
+            val report = runCatching { nativeInspectSurface(surface) }
+                .getOrElse { "Native Vulkan inspection failed: " + it.message }
+            runOnUiThread { if (!isFinishing) statusView.text = report }
         }.start()
     }
 
-    private external fun nativeGetRuntimeReport(): String
+    private external fun nativeInspectSurface(surface: Surface): String
 
     companion object {
         init { System.loadLibrary("native_graphics") }
